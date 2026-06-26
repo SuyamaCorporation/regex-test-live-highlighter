@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>正規表現 ライブハイライトテスター</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  .hl-0  { background:#fde68a; color:#78350f; }
+  .hl-1  { background:#bfdbfe; color:#1e3a5f; }
+  .hl-2  { background:#bbf7d0; color:#14532d; }
+  .hl-3  { background:#fecaca; color:#7f1d1d; }
+  .hl-4  { background:#e9d5ff; color:#4c1d95; }
+  .hl-5  { background:#fed7aa; color:#7c2d12; }
+  .hl-full { background:#fde68a; color:#78350f; }
+  #highlighted { white-space:pre-wrap; word-break:break-all; font-family:monospace; font-size:0.875rem; line-height:1.6; }
+  #highlighted mark { border-radius:2px; padding:0 1px; }
+</style>
+</head>
+<body class="bg-gray-950 text-gray-100 min-h-screen p-4">
+<div class="max-w-3xl mx-auto">
+  <h1 class="text-2xl font-bold mb-1 text-emerald-400">正規表現 ライブハイライトテスター</h1>
+  <p class="text-gray-400 text-sm mb-5">パターンを入力するとマッチ箇所をリアルタイムにハイライト</p>
+
+  <!-- Pattern input -->
+  <div class="bg-gray-900 rounded-xl p-4 mb-4">
+    <div class="flex gap-3 items-start flex-wrap">
+      <div class="flex-1 min-w-48">
+        <label for="pattern" class="block text-sm text-gray-400 mb-1">正規表現パターン</label>
+        <div class="flex items-center bg-gray-800 rounded-lg overflow-hidden border border-gray-700 focus-within:border-emerald-500">
+          <span class="px-2 text-gray-500 text-lg select-none">/</span>
+          <input id="pattern" type="text" placeholder="パターンを入力..." class="flex-1 bg-transparent px-1 py-2 text-white font-mono text-sm outline-none" aria-label="正規表現パターン">
+          <span class="px-2 text-gray-500 text-lg select-none">/</span>
+          <span id="flagsDisplay" class="px-2 text-emerald-400 font-mono text-sm select-none">g</span>
+        </div>
+      </div>
+      <!-- Flags -->
+      <div>
+        <p class="text-sm text-gray-400 mb-1">フラグ</p>
+        <div class="flex gap-1" role="group" aria-label="正規表現フラグ">
+          <button class="flag-btn active px-3 py-2 rounded-lg text-sm font-mono font-bold bg-emerald-700 text-white" data-flag="g" aria-pressed="true">g</button>
+          <button class="flag-btn px-3 py-2 rounded-lg text-sm font-mono font-bold bg-gray-700 text-gray-300 hover:bg-gray-600" data-flag="i" aria-pressed="false">i</button>
+          <button class="flag-btn px-3 py-2 rounded-lg text-sm font-mono font-bold bg-gray-700 text-gray-300 hover:bg-gray-600" data-flag="m" aria-pressed="false">m</button>
+          <button class="flag-btn px-3 py-2 rounded-lg text-sm font-mono font-bold bg-gray-700 text-gray-300 hover:bg-gray-600" data-flag="s" aria-pressed="false">s</button>
+        </div>
+      </div>
+    </div>
+    <p id="regexError" class="text-red-400 text-xs mt-2 hidden"></p>
+  </div>
+
+  <!-- Quick patterns -->
+  <div class="bg-gray-900 rounded-xl p-4 mb-4">
+    <p class="text-sm text-gray-400 mb-2">クイック挿入</p>
+    <div class="flex flex-wrap gap-2">
+      <button class="quick-btn text-xs bg-gray-700 hover:bg-emerald-700 px-3 py-1.5 rounded-full transition-colors" data-pattern="[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}">メールアドレス</button>
+      <button class="quick-btn text-xs bg-gray-700 hover:bg-emerald-700 px-3 py-1.5 rounded-full transition-colors" data-pattern="https?:\/\/[^\s]+">URL</button>
+      <button class="quick-btn text-xs bg-gray-700 hover:bg-emerald-700 px-3 py-1.5 rounded-full transition-colors" data-pattern="\d{4}[-\/]\d{1,2}[-\/]\d{1,2}">日付</button>
+      <button class="quick-btn text-xs bg-gray-700 hover:bg-emerald-700 px-3 py-1.5 rounded-full transition-colors" data-pattern="0\d{1,4}[-\s]?\d{1,4}[-\s]?\d{4}">電話番号</button>
+      <button class="quick-btn text-xs bg-gray-700 hover:bg-emerald-700 px-3 py-1.5 rounded-full transition-colors" data-pattern="\d+">[数字]</button>
+      <button class="quick-btn text-xs bg-gray-700 hover:bg-emerald-700 px-3 py-1.5 rounded-full transition-colors" data-pattern="[ぁ-ん]+">[ひらがな]</button>
+      <button class="quick-btn text-xs bg-gray-700 hover:bg-emerald-700 px-3 py-1.5 rounded-full transition-colors" data-pattern="[ァ-ヶ]+">[カタカナ]</button>
+    </div>
+  </div>
+
+  <!-- Text input -->
+  <div class="bg-gray-900 rounded-xl p-4 mb-4">
+    <label for="testText" class="block text-sm text-gray-400 mb-1">テストテキスト</label>
+    <textarea id="testText" rows="5" class="w-full bg-gray-800 rounded-lg px-3 py-2 font-mono text-sm text-white outline-none border border-gray-700 focus:border-emerald-500 resize-none" placeholder="テキストをここに入力..."></textarea>
+  </div>
+
+  <!-- Results -->
+  <div class="bg-gray-900 rounded-xl p-4 mb-4">
+    <div class="flex items-center justify-between mb-2">
+      <h2 class="font-semibold text-gray-300">ハイライト結果</h2>
+      <div id="matchStat" class="text-sm text-gray-400">マッチなし</div>
+    </div>
+    <div id="highlighted" class="bg-gray-800 rounded-lg px-3 py-2 min-h-16 text-gray-300"></div>
+  </div>
+
+  <!-- Match list -->
+  <div class="bg-gray-900 rounded-xl p-4">
+    <h2 class="font-semibold text-gray-300 mb-2">マッチ一覧</h2>
+    <div id="matchList" class="space-y-1 max-h-60 overflow-y-auto text-sm"></div>
+  </div>
+</div>
+
+<script>
+const patternEl = document.getElementById('pattern');
+const testTextEl = document.getElementById('testText');
+const highlightedEl = document.getElementById('highlighted');
+const matchStatEl = document.getElementById('matchStat');
+const matchListEl = document.getElementById('matchList');
+const regexErrorEl = document.getElementById('regexError');
+const flagsDisplayEl = document.getElementById('flagsDisplay');
+
+const GROUP_COLORS = ['hl-1','hl-2','hl-3','hl-4','hl-5'];
+const LS_KEY = 'regex-highlighter-v1';
+let flags = new Set(['g']);
+
+function saveLS() {
+  try { localStorage.setItem(LS_KEY, JSON.stringify({pattern:patternEl.value, text:testTextEl.value, flags:[...flags]})); } catch(e){}
+}
+function loadLS() {
+  try {
+    const s=JSON.parse(localStorage.getItem(LS_KEY)||'null'); if(!s)return false;
+    patternEl.value=s.pattern||''; testTextEl.value=s.text||'';
+    flags=new Set(s.flags||['g']);
+    flags.forEach(f=>{ const btn=document.querySelector(`.flag-btn[data-flag="${f}"]`); if(btn){btn.classList.add('active','bg-emerald-700','text-white');btn.classList.remove('bg-gray-700','text-gray-300');btn.setAttribute('aria-pressed','true');} });
+    return true;
+  } catch(e){ return false; }
+}
+
+// Flags toggle
+document.querySelectorAll('.flag-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const f = btn.dataset.flag;
+    if(flags.has(f)) { flags.delete(f); btn.classList.remove('active','bg-emerald-700','text-white'); btn.classList.add('bg-gray-700','text-gray-300'); btn.setAttribute('aria-pressed','false'); }
+    else { flags.add(f); btn.classList.add('active','bg-emerald-700','text-white'); btn.classList.remove('bg-gray-700','text-gray-300'); btn.setAttribute('aria-pressed','true'); }
+    updateFlagsDisplay();
+    run();
+  });
+});
+function updateFlagsDisplay() {
+  flagsDisplayEl.textContent = [...flags].sort().join('');
+}
+
+// Quick patterns
+document.querySelectorAll('.quick-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    patternEl.value = btn.dataset.pattern;
+    run();
+  });
+});
+
+patternEl.addEventListener('input', ()=>{ saveLS(); run(); });
+testTextEl.addEventListener('input', ()=>{ saveLS(); run(); });
+
+// Load saved or default
+if(!loadLS()) {
+  testTextEl.value = `山田太郎のメール: yamada.taro@example.com
+電話番号: 090-1234-5678
+ウェブサイト: https://example.com/path?q=test
+日付: 2024/06/15 または 2024-06-15
+数字: 42, 100, 3.14`;
+  patternEl.value = `[a-zA-Z0-9._%+\\-]+@[a-zA-Z0-9.\\-]+\\.[a-zA-Z]{2,}`;
+}
+updateFlagsDisplay();
+
+function escapeHtml(str) {
+  return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function run() {
+  const pat = patternEl.value;
+  const text = testTextEl.value;
+  regexErrorEl.classList.add('hidden');
+
+  if(!pat) {
+    highlightedEl.innerHTML = escapeHtml(text);
+    matchStatEl.textContent = 'パターンなし';
+    matchListEl.innerHTML = '';
+    return;
+  }
+
+  let regex;
+  try {
+    const f = [...flags].sort().join('').replace('g','') + (flags.has('g')?'g':'');
+    regex = new RegExp(pat, f);
+  } catch(e) {
+    regexErrorEl.textContent = '正規表現エラー: ' + e.message;
+    regexErrorEl.classList.remove('hidden');
+    highlightedEl.innerHTML = escapeHtml(text);
+    matchStatEl.textContent = 'エラー';
+    matchListEl.innerHTML = '';
+    return;
+  }
+
+  const matches = [];
+  let m;
+  regex.lastIndex = 0;
+  const hasG = flags.has('g');
+  if(hasG) {
+    while((m = regex.exec(text)) !== null) {
+      matches.push({ index:m.index, length:m[0].length, full:m[0], groups:m.slice(1) });
+      if(m[0].length===0) regex.lastIndex++;
+    }
+  } else {
+    m = regex.exec(text);
+    if(m) matches.push({ index:m.index, length:m[0].length, full:m[0], groups:m.slice(1) });
+  }
+
+  // Build highlighted HTML
+  let html = '';
+  let pos = 0;
+  matches.forEach(match => {
+    if(match.index > pos) html += escapeHtml(text.slice(pos, match.index));
+    const hasGroups = match.groups.length > 0;
+    if(!hasGroups) {
+      html += `<mark class="hl-full">${escapeHtml(match.full)}</mark>`;
+    } else {
+      // colorize groups within the match
+      let mpos = match.index;
+      let inner = '';
+      const matchText = match.full;
+      let mLocal = 0;
+      match.groups.forEach((g, gi) => {
+        if(g===undefined) return;
+        const gStart = matchText.indexOf(g, mLocal);
+        if(gStart>mLocal) inner += escapeHtml(matchText.slice(mLocal, gStart));
+        inner += `<mark class="${GROUP_COLORS[gi%GROUP_COLORS.length]}">${escapeHtml(g)}</mark>`;
+        mLocal = gStart + g.length;
+      });
+      if(mLocal < matchText.length) inner += escapeHtml(matchText.slice(mLocal));
+      html += `<mark class="hl-full" style="background:transparent;padding:0">${inner}</mark>`;
+    }
+    pos = match.index + match.length;
+  });
+  if(pos < text.length) html += escapeHtml(text.slice(pos));
+  highlightedEl.innerHTML = html;
+
+  matchStatEl.textContent = matches.length > 0 ? `${matches.length}件マッチ` : 'マッチなし';
+
+  // Match list
+  matchListEl.innerHTML = '';
+  matches.slice(0,50).forEach((match, i) => {
+    const row = document.createElement('div');
+    row.className = 'flex gap-2 items-start bg-gray-800 rounded px-2 py-1';
+    const num = document.createElement('span');
+    num.className = 'text-gray-500 text-xs w-6 shrink-0 pt-0.5';
+    num.textContent = i+1;
+    const info = document.createElement('div');
+    info.className = 'flex-1 min-w-0';
+    const full = document.createElement('span');
+    full.className = 'font-mono text-emerald-300 text-xs break-all';
+    full.textContent = match.full;
+    const pos2 = document.createElement('span');
+    pos2.className = 'text-gray-500 text-xs ml-2';
+    pos2.textContent = `位置:${match.index} 長さ:${match.length}`;
+    info.appendChild(full); info.appendChild(pos2);
+    if(match.groups.length > 0) {
+      match.groups.forEach((g,gi)=>{
+        if(g===undefined)return;
+        const gEl = document.createElement('div');
+        gEl.className = `text-xs mt-0.5`;
+        const badge = document.createElement('span');
+        badge.className = `inline-block rounded px-1 mr-1 text-xs ${GROUP_COLORS[gi%GROUP_COLORS.length]}`;
+        badge.textContent = `G${gi+1}`;
+        gEl.appendChild(badge);
+        gEl.appendChild(document.createTextNode(g));
+        info.appendChild(gEl);
+      });
+    }
+    row.appendChild(num); row.appendChild(info);
+    matchListEl.appendChild(row);
+  });
+  if(matches.length > 50) {
+    const more = document.createElement('p');
+    more.className = 'text-gray-500 text-xs text-center py-1';
+    more.textContent = `... 他 ${matches.length-50}件`;
+    matchListEl.appendChild(more);
+  }
+}
+
+run();
+</script>
+</body>
+</html>
